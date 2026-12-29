@@ -1,0 +1,36 @@
+id = "voudoo/wallpaper-tint"
+name = "Wallpaper Tint"
+version = "1.0.0"
+plugin_api = 31
+author = "voudoo"
+license = "MIT"
+icon = "color-swatch"
+description = "Automatically tint every wallpaper with the colors of your current theme."
+tags = ["service", "theming", "wallpaper"]
+dependencies = ["magick"]
+
+[[setting]]
+key = "strength"
+type = "int"
+label_key = "settings.strength.label"
+description_key = "settings.strength.description"
+default = 50
+min = 5
+max = 100
+step = 5
+
+[[setting]]
+key = "accent"
+type = "select"
+label_key = "settings.accent.label"
+description_key = "settings.accent.description"
+default = "primary"
+options = [
+  { value = "primary", label_key = "settings.accent.options.primary" },
+  { value = "secondary", label_key = "settings.accent.options.secondary" },
+  { value = "tertiary", label_key = "settings.accent.options.tertiary" },
+]
+
+[[service]]
+id = "service"
+entry = "service.luau"

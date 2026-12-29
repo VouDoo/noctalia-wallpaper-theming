@@ -1,0 +1,78 @@
+--!nonstrict
+-- The tinted copies on disk. Nothing here, or anywhere in this plugin, deletes a file.
+--
+-- Each wallpaper has two slots per monitor: tinted/<monitor>/1/<name>.jpg and
+-- tinted/<monitor>/2/<name>.jpg. A new tint goes to the slot that is not on screen.
+--
+-- Next to each copy, <name>.jpg.source holds two lines: the path of the original, and
+-- the recipe (colors and strength) the copy was made with.
+
+local Copies = {}
+
+-- Noctalia resolves //, /./ and /../ in wallpaper paths. Ours must match, or a copy
+-- would be taken for an original and tinted again.
+local function normalize(path)
+  local parts = {}
+  for _, part in path:split("/") do
+    if part == ".." then
+      table.remove(parts)
+    elseif part ~= "" and part ~= "." then
+      table.insert(parts, part)
+    end
+  end
+  return "/" .. table.concat(parts, "/")
+end
+
+local tintedDir = normalize(`{noctalia.pluginDataDir()}/tinted`)
+
+local function readSource(copy)
+  local sourceFile = copy .. ".source"
+  local text = noctalia.fileExists(sourceFile) and noctalia.readFile(sourceFile)
+  if not text then
+    return nil, nil
+  end
+  local lines = text:split("\n")
+  return lines[1], lines[2]
+end
+
+local function slots(monitorName, original)
+  local name = original:match("([^/]+)%.[^./]+$") or "wallpaper" -- without folder and extension
+  return `{tintedDir}/{monitorName}/1/{name}.jpg`, `{tintedDir}/{monitorName}/2/{name}.jpg`
+end
+
+-- The original of a tinted copy; any other wallpaper is its own original.
+function Copies.originalOf(wallpaper)
+  local isCopy = wallpaper:sub(1, #tintedDir + 1) == tintedDir .. "/"
+  if not isCopy then
+    return wallpaper
+  end
+  local original = readSource(wallpaper)
+  return original
+end
+
+-- A finished copy made from this original with this recipe, or nil.
+function Copies.find(monitorName, original, recipe)
+  for _, copy in { slots(monitorName, original) } do
+    local copyOriginal, copyRecipe = readSource(copy)
+    if copyOriginal == original and copyRecipe == recipe and noctalia.fileExists(copy) then
+      return copy
+    end
+  end
+  return nil
+end
+
+-- Chooses the slot to write to and marks it unfinished: without a recipe, Copies.find
+-- ignores it. Returns nil if the slot cannot be written.
+function Copies.start(monitorName, original, lastShown)
+  local first, second = slots(monitorName, original)
+  local copy = if lastShown == first then second else first
+  local folder = copy:match("^(.*)/")
+  noctalia.mkdirAll(folder)
+  return if noctalia.writeFile(copy .. ".source", original) then copy else nil
+end
+
+function Copies.finish(copy, original, recipe)
+  return noctalia.writeFile(copy .. ".source", `{original}\n{recipe}`)
+end
+
+return Copies

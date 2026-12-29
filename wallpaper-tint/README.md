@@ -1,0 +1,68 @@
+# Wallpaper Tint
+
+Automatically tint every wallpaper with the colors of your current theme. Useful
+with a fixed palette such as Everforest, Gruvbox or Nord, when the photos you like
+clash with it.
+
+## Plugin
+
+| Field | Value |
+| --- | --- |
+| ID | `voudoo/wallpaper-tint` |
+| Entries | Service: `service` |
+
+## Requirements
+
+- `magick`: ImageMagick 7, which creates the tinted copies.
+
+## Usage
+
+Enable the plugin in Settings → Plugins, then choose wallpapers as usual. The
+`service` tints whatever is shown, a moment after it appears: a wallpaper you
+pick, the next one in a rotation, or the current one after a theme change.
+
+To adjust the look, open the plugin's settings and watch the desktop change:
+
+```sh
+noctalia msg settings-open-plugin voudoo/wallpaper-tint
+```
+
+Disabling the plugin brings the original wallpapers back.
+
+## Settings
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `strength` | `int` | `50` | How much of the theme to mix in, in percent. Vivid themes usually look better below 50. |
+| `accent` | `select` | `primary` | Theme color mixed into the midtones: `primary`, `secondary` or `tertiary`. |
+
+## Notes
+
+- Your original wallpapers are never modified.
+- The plugin never deletes a file. Tinted copies are JPEG files saved in the
+  plugin's data directory, as `tinted/<monitor>/1/<name>.jpg` and
+  `tinted/<monitor>/2/<name>.jpg`. Changing the theme or the settings overwrites
+  the copy that is not on screen, so there are at most two per wallpaper and
+  monitor. A small `.source` text file next to each records its original.
+- Disabling the plugin leaves the tinted copy in place in two cases: when the
+  original's file name contains several spaces in a row, and on a monitor that is
+  unplugged at that moment. Pick a wallpaper there to replace it.
+- To empty the `tinted/` folder, first disable the plugin and check that every
+  monitor shows an original wallpaper.
+- When the theme is generated from the wallpaper, the two already match, so
+  nothing is tinted.
+- While nothing changes, the plugin compares a few values in memory once a second
+  and reads no file. An image edited in place is tinted again the next time it is
+  picked, or when the theme or settings change.
+- Theme presets saved with a favorite wallpaper do not work: Noctalia matches them by
+  path, and the tinted copy has another one. The preset shows briefly, then the
+  previous theme returns.
+- Transparent images get a black background instead of Noctalia's fill color.
+- GIF files are left alone. Video wallpapers drawn by other programs or plugins
+  are not tinted.
+- Noctalia finds the next wallpaper from the one on screen, which is a copy. So
+  `wallpaper-next` and `wallpaper-previous` with a monitor name, and alphabetical
+  rotation with one folder per monitor, always go to the first image. Without a
+  monitor name, and with random rotation, they work.
+- The processes started are `magick`, and `noctalia msg wallpaper-set` to bring the
+  originals back when the plugin is disabled. There is no network access.
