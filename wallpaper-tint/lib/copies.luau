@@ -5,7 +5,7 @@
 -- tinted/<monitor>/2/<name>.jpg. A new tint goes to the slot that is not on screen.
 --
 -- Next to each copy, <name>.jpg.source holds two lines: the path of the original, and
--- the recipe (colors and strength) the copy was made with.
+-- the recipe (colors, strength, file date and screen size) the copy was made with.
 
 local Copies = {}
 

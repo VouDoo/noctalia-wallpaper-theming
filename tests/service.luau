@@ -16,6 +16,10 @@ local function boot(magickMs, dataDir)
     config = { accent = "primary", strength = 50 },
     colors = { surface = "#232A2E", on_surface = "#859289", on_surface_variant = "#D3C6AA", primary = "#A7C080" },
     themeSource = "community",
+    fillMode = "crop",
+    output = { name = "DP-1", width = 1720, height = 720, scale = 2 },
+    info = "1920 1080 Undefined", -- what identify prints
+    hint = nil, -- the last jpeg:size used
     broken = {},
     jobs = {},
     tints = 0,
@@ -60,10 +64,14 @@ local function boot(magickMs, dataDir)
     end,
     mkdirAll = function() return true end,
     nowMs = function() return host.now end,
-    getSetting = function(key) return if key == "theme.source" then host.themeSource else TRANSITION end,
+    getSetting = function(key)
+      return if key == "theme.source" then host.themeSource
+        elseif key == "wallpaper.fill_mode" then host.fillMode
+        else TRANSITION
+    end,
     getConfig = function(key) return host.config[key] end,
     getColor = function(role) return host.colors[role] end,
-    outputs = function() return { { name = "DP-1" } } end,
+    outputs = function() return { host.output } end,
     wallpaperPath = function() return current end,
     setWallpaper = function(_, path) show(path) end,
     setUpdateInterval = function(ms) host.interval = ms end,
@@ -75,7 +83,20 @@ local function boot(magickMs, dataDir)
       show(args[5])
       return true
     end
+    if args[2] == "identify" then
+      local script = host.script
+      table.insert(host.jobs, { at = host.now, run = function()
+        if script == host.script then
+          onDone({ exitCode = 0, stdout = host.info, stderr = "" })
+        end
+      end })
+      return true
+    end
     host.tints += 1
+    host.hint = nil
+    for _, arg in args do
+      host.hint = arg:match("^jpeg:size=(.*)") or host.hint
+    end
     local source
     for _, arg in args do
       source = source or arg:match("^(/.*)%[0%]$")
@@ -316,6 +337,33 @@ for _, wait in { 50, 100, 200, 400, 900 } do
     h.run(8000)
   end
 end
+
+-- Large JPEGs are loaded at a reduced size, but never below the screen's.
+h = started()
+for _, case in {
+  { "larger", "7952 5304 TopLeft", "crop", "3440x1440" },
+  { "on its side", "7952 5304 RightTop", "crop", "1440x3440" },
+  { "on its side, too narrow", "5659 3000 LeftBottom", "crop", nil },
+  { "smaller", "1920 1080 Undefined", "crop", nil },
+  { "only taller", "3000 4000 Undefined", "crop", nil },
+  { "unreadable", "", "crop", nil },
+  { "drawn at its own size", "7952 5304 TopLeft", "center", nil },
+} do
+  local name, info, fillMode, hint = case[1], case[2], case[3], case[4]
+  h.info, h.fillMode = info, fillMode
+  h.configure("strength", h.config.strength + 1)
+  h.run(8000)
+  expect(`{name}, tinted`, h.shown(), `tinted(A, #A7C080, {h.config.strength})`)
+  expect(`{name}, size hint`, h.hint, hint)
+end
+local tints = h.tints
+h.fillMode = "crop"
+h.run(8000)
+expect("fill mode changed", h.tints, tints + 1)
+h.output.width = 1920
+h.run(8000)
+expect("resolution changed", h.tints, tints + 2)
+expect("resolution changed, overwrote a visible copy", h.overwroteVisible, false)
 
 h = started()
 h.image("/w/bad.jpg", "?")

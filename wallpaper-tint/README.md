@@ -62,6 +62,9 @@ Disabling the plugin brings the original wallpapers back.
 - Theme presets saved with a favorite wallpaper do not work: Noctalia matches them by
   path, and the tinted copy has another one. The preset shows briefly, then the
   previous theme returns.
+- A JPEG larger than the screen is loaded at a reduced size, never below the screen's,
+  to save time and memory. This does not apply to the `center`, `repeat` and `span` fill
+  modes. Changing the resolution or the fill mode can make a new copy.
 - Transparent images get a black background instead of Noctalia's fill color.
 - GIF files are left alone. Video wallpapers drawn by other programs or plugins
   are not tinted.

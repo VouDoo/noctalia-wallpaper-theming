@@ -30,6 +30,7 @@ end
 --   seen        situation at the last check (see situationOf)
 --   seenAt      when that situation began, in ms
 --   done        situation that needs no more work
+--   screen      size its wallpaper must cover (see screenOf)
 --   busy        true while ImageMagick runs
 local monitors = {}
 
@@ -39,6 +40,7 @@ local function readTheme()
     isFromWallpaper = noctalia.getSetting("theme.source") == "wallpaper",
     accent = noctalia.getColor(noctalia.getConfig("accent")),
     strength = noctalia.getConfig("strength"),
+    fillMode = noctalia.getSetting("wallpaper.fill_mode"),
     neutrals = {
       noctalia.getColor("surface"),
       noctalia.getColor("on_surface"),
@@ -47,10 +49,19 @@ local function readTheme()
   }
 end
 
+-- The size in pixels a wallpaper must cover. The other fill modes draw it at its own size
+-- or across all monitors, so they need all of it.
+local function screenOf(output, fillMode)
+  if fillMode == "crop" or fillMode == "fit" or fillMode == "stretch" then
+    return `{output.width * output.scale}x{output.height * output.scale}`
+  end
+  return "full"
+end
+
 -- Everything the result depends on, as one string that is cheap to compare.
-local function situationOf(wallpaper, theme)
+local function situationOf(wallpaper, theme, screen)
   local neutrals = table.concat(theme.neutrals, " ")
-  return `{wallpaper} {neutrals} {theme.accent} {theme.strength} {theme.isFromWallpaper}`
+  return `{wallpaper} {neutrals} {theme.accent} {theme.strength} {theme.isFromWallpaper} {screen}`
 end
 
 -- Tinting a GIF would freeze it for plugins that animate them.
@@ -103,7 +114,7 @@ local function makeCopy(name, monitor, copy, original, recipe, theme, situation)
   end
   monitor.busy = true
   local gradient = Gradient.build(theme.neutrals, theme.accent)
-  Magick.tint(original, copy, gradient, theme.strength, function(ok)
+  Magick.tint(original, copy, gradient, theme.strength, monitor.screen, function(ok)
     monitor.busy = false
     local finished = ok and Copies.finish(copy, original, recipe)
     if not finished then
@@ -131,7 +142,7 @@ local function takeNextStep(name, monitor, wallpaper, theme, situation)
   end
 
   -- The file date is included in case the image is replaced under the same name.
-  local recipe = `{table.concat(theme.neutrals, " ")} {theme.accent} {theme.strength} {file.mtime}`
+  local recipe = `{table.concat(theme.neutrals, " ")} {theme.accent} {theme.strength} {file.mtime} {monitor.screen}`
   local copy = Copies.find(name, original, recipe)
   if copy == nil then
     local slot = Copies.freeSlot(name, original, monitor.shown)
@@ -152,6 +163,7 @@ function update()
     local name = output.name
     local monitor = monitors[name] or { replacedAt = {} }
     monitors[name] = monitor
+    monitor.screen = screenOf(output, theme.fillMode)
 
     local wallpaper = noctalia.wallpaperPath(name)
     if wallpaper and wallpaper ~= monitor.shown then
@@ -164,7 +176,7 @@ function update()
     end
 
     local target = monitor.picked or wallpaper
-    local situation = situationOf(target, theme)
+    local situation = situationOf(target, theme, monitor.screen)
     if situation ~= monitor.seen then
       monitor.seen = situation
       monitor.seenAt = noctalia.nowMs()
