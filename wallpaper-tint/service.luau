@@ -2,6 +2,9 @@
 -- Shows a theme-colored copy of each monitor's wallpaper instead of the original.
 --
 -- Noctalia has no "wallpaper changed" event for plugins, so update() checks regularly.
+-- A newly picked wallpaper is put on hold: the previous one is set again at once, before
+-- Noctalia finishes loading the new one, so the original does not appear before its tint.
+--
 -- Each check moves a monitor one step closer to the right wallpaper:
 --   1. no copy with the current colors yet: make one
 --   2. the copy exists but is not on screen: show it
@@ -11,8 +14,8 @@ local Copies = require("./lib/copies.luau")
 local Gradient = require("./lib/gradient.luau")
 local Magick = require("./lib/magick.luau")
 
-local IDLE_CHECK_MS = 1000
-local ACTIVE_CHECK_MS = 250 -- while a monitor is not done
+local CHECK_MS = 50 -- short, to catch a new wallpaper while Noctalia still loads it
+local STABLE_MS = 250
 local CACHE_MARGIN_MS = 1500
 
 if not noctalia.commandExists("magick") then
@@ -21,11 +24,13 @@ if not noctalia.commandExists("magick") then
 end
 
 -- What is known about each monitor, by name:
---   seen       situation at the last check (see situationOf)
---   done       situation that needs no more work
---   busy       true while ImageMagick runs
---   lastShown  tinted copy last on screen
---   shownAt    when it was shown, in ms
+--   shown       wallpaper on screen
+--   picked      original on hold until its tinted copy is ready, if any
+--   replacedAt  when each earlier wallpaper was replaced, in ms, by path
+--   seen        situation at the last check (see situationOf)
+--   seenAt      when that situation began, in ms
+--   done        situation that needs no more work
+--   busy        true while ImageMagick runs
 local monitors = {}
 
 local function readTheme()
@@ -55,22 +60,45 @@ end
 
 -- Noctalia keeps an image in memory until its transition ends. Overwriting its file
 -- before that would show the old image again.
-local function lastTransitionIsOver(monitor)
+local function canOverwrite(monitor, copy)
   local duration = noctalia.getSetting("wallpaper.transition_duration") or 1500
-  return monitor.shownAt == nil or noctalia.nowMs() - monitor.shownAt > duration + CACHE_MARGIN_MS
+  local replacedAt = monitor.replacedAt[copy]
+  return replacedAt == nil or noctalia.nowMs() - replacedAt > duration + CACHE_MARGIN_MS
 end
 
-local function show(name, monitor, copy)
-  monitor.lastShown = copy
-  monitor.shownAt = noctalia.nowMs()
-  noctalia.setWallpaper(name, copy)
+local function setShown(monitor, wallpaper)
+  if monitor.shown and monitor.shown ~= wallpaper then
+    monitor.replacedAt[monitor.shown] = noctalia.nowMs()
+  end
+  monitor.shown = wallpaper
+  monitor.picked = nil
+end
+
+local function show(name, monitor, wallpaper)
+  setShown(monitor, wallpaper)
+  noctalia.setWallpaper(name, wallpaper)
+end
+
+local function shouldHold(monitor, wallpaper, theme)
+  return monitor.shown ~= nil
+    and not theme.isFromWallpaper
+    and Copies.originalOf(wallpaper) == wallpaper
+    and not isGif(wallpaper)
+    and noctalia.fileInfo(wallpaper) ~= nil
+end
+
+-- Leaves the monitor alone until something changes. An original on hold is shown as is.
+local function giveUp(name, monitor, original, situation)
+  monitor.done = situation
+  if monitor.picked == original then
+    show(name, monitor, original)
+  end
 end
 
 -- The next check finds the finished copy and shows it.
-local function makeCopy(name, monitor, original, recipe, theme, situation)
-  local copy = Copies.start(name, original, monitor.lastShown)
-  if copy == nil then
-    monitor.done = situation -- give up until something changes
+local function makeCopy(name, monitor, copy, original, recipe, theme, situation)
+  if not Copies.start(copy, original) then
+    giveUp(name, monitor, original, situation)
     return
   end
   monitor.busy = true
@@ -79,7 +107,7 @@ local function makeCopy(name, monitor, original, recipe, theme, situation)
     monitor.busy = false
     local finished = ok and Copies.finish(copy, original, recipe)
     if not finished then
-      monitor.done = situation -- give up until something changes
+      giveUp(name, monitor, original, situation)
     end
   end)
 end
@@ -88,29 +116,27 @@ local function takeNextStep(name, monitor, wallpaper, theme, situation)
   local original = Copies.originalOf(wallpaper)
   local file = original and noctalia.fileInfo(original)
   if file == nil or isGif(original) then
+    monitor.picked = nil
     monitor.done = situation
     return
   end
 
   if theme.isFromWallpaper then
-    if wallpaper == original then
+    if monitor.shown == original then
       monitor.done = situation
     else
-      noctalia.setWallpaper(name, original)
+      show(name, monitor, original)
     end
     return
-  end
-
-  if wallpaper ~= original then
-    monitor.lastShown = wallpaper -- also right after the plugin starts
   end
 
   -- The file date is included in case the image is replaced under the same name.
   local recipe = `{table.concat(theme.neutrals, " ")} {theme.accent} {theme.strength} {file.mtime}`
   local copy = Copies.find(name, original, recipe)
   if copy == nil then
-    if lastTransitionIsOver(monitor) then
-      makeCopy(name, monitor, original, recipe, theme, situation)
+    local slot = Copies.freeSlot(name, original, monitor.shown)
+    if canOverwrite(monitor, slot) then
+      makeCopy(name, monitor, slot, original, recipe, theme, situation)
     end
   elseif copy ~= wallpaper then
     show(name, monitor, copy)
@@ -121,28 +147,35 @@ end
 
 function update()
   local theme = readTheme()
-  local allDone = true
 
   for _, output in noctalia.outputs() do
     local name = output.name
-    local monitor = monitors[name] or {}
+    local monitor = monitors[name] or { replacedAt = {} }
     monitors[name] = monitor
 
     local wallpaper = noctalia.wallpaperPath(name)
-    local situation = situationOf(wallpaper, theme)
-    if wallpaper and situation ~= monitor.done then
-      allDone = false
-      -- Act only once two checks in a row agree, so a slider being dragged or a theme
-      -- still changing does not start useless work.
-      local isStable = situation == monitor.seen
-      monitor.seen = situation
-      if isStable and not monitor.busy then
-        takeNextStep(name, monitor, wallpaper, theme, situation)
+    if wallpaper and wallpaper ~= monitor.shown then
+      if shouldHold(monitor, wallpaper, theme) then
+        monitor.picked = wallpaper
+        noctalia.setWallpaper(name, monitor.shown)
+      else
+        setShown(monitor, wallpaper)
       end
     end
-  end
 
-  noctalia.setUpdateInterval(if allDone then IDLE_CHECK_MS else ACTIVE_CHECK_MS)
+    local target = monitor.picked or wallpaper
+    local situation = situationOf(target, theme)
+    if situation ~= monitor.seen then
+      monitor.seen = situation
+      monitor.seenAt = noctalia.nowMs()
+    end
+    -- Act only once nothing has changed for a moment, so a slider being dragged or a
+    -- theme still changing does not start useless work.
+    local isStable = noctalia.nowMs() - monitor.seenAt >= STABLE_MS
+    if target and situation ~= monitor.done and isStable and not monitor.busy then
+      takeNextStep(name, monitor, target, theme, situation)
+    end
+  end
 end
 
 -- Empty on purpose: update() reads the settings itself. Without this function, Noctalia
@@ -156,7 +189,8 @@ function onExit(_signal, reason)
   end
   for _, output in noctalia.outputs() do
     local wallpaper = noctalia.wallpaperPath(output.name)
-    local original = wallpaper and Copies.originalOf(wallpaper)
+    local monitor = monitors[output.name]
+    local original = monitor and monitor.picked or wallpaper and Copies.originalOf(wallpaper)
     if original and original ~= wallpaper and noctalia.fileExists(original) then
       -- Noctalia ignores setWallpaper during onExit, so its command line is used.
       noctalia.runAsync({ "noctalia", "msg", "wallpaper-set", output.name, original })
@@ -164,4 +198,4 @@ function onExit(_signal, reason)
   end
 end
 
-noctalia.setUpdateInterval(ACTIVE_CHECK_MS)
+noctalia.setUpdateInterval(CHECK_MS)

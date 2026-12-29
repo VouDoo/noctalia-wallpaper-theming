@@ -61,14 +61,18 @@ function Copies.find(monitorName, original, recipe)
   return nil
 end
 
--- Chooses the slot to write to and marks it unfinished: without a recipe, Copies.find
--- ignores it. Returns nil if the slot cannot be written.
-function Copies.start(monitorName, original, lastShown)
+-- The slot to write the next copy to: never the one on screen.
+function Copies.freeSlot(monitorName, original, shown)
   local first, second = slots(monitorName, original)
-  local copy = if lastShown == first then second else first
+  return if shown == first then second else first
+end
+
+-- Marks the copy unfinished: without a recipe, Copies.find ignores it. Returns false if
+-- it cannot be written.
+function Copies.start(copy, original)
   local folder = copy:match("^(.*)/")
   noctalia.mkdirAll(folder)
-  return if noctalia.writeFile(copy .. ".source", original) then copy else nil
+  return noctalia.writeFile(copy .. ".source", original)
 end
 
 function Copies.finish(copy, original, recipe)

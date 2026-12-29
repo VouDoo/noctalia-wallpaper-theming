@@ -18,8 +18,9 @@ clash with it.
 ## Usage
 
 Enable the plugin in Settings → Plugins, then choose wallpapers as usual. The
-`service` tints whatever is shown, a moment after it appears: a wallpaper you
-pick, the next one in a rotation, or the current one after a theme change.
+`service` tints whatever is shown: a wallpaper you pick, the next one in a
+rotation, or the current one after a theme change. The previous wallpaper stays
+on screen until the tint is ready, usually about a second the first time.
 
 To adjust the look, open the plugin's settings and watch the desktop change:
 
@@ -51,8 +52,12 @@ Disabling the plugin brings the original wallpapers back.
   monitor shows an original wallpaper.
 - When the theme is generated from the wallpaper, the two already match, so
   nothing is tinted.
-- While nothing changes, the plugin compares a few values in memory once a second
-  and reads no file. An image edited in place is tinted again the next time it is
+- Noctalia does not tell plugins when the wallpaper changes, so the original may
+  show for an instant: when it loads faster than the plugin reacts (within about
+  50 ms), the start of its transition plays, then reverses. When the plugin
+  starts on an untinted wallpaper, that one is shown until its tint is ready.
+- While nothing changes, the plugin compares a few values in memory 20 times a
+  second and reads no file. An image edited in place is tinted again the next time it is
   picked, or when the theme or settings change.
 - Theme presets saved with a favorite wallpaper do not work: Noctalia matches them by
   path, and the tinted copy has another one. The preset shows briefly, then the

@@ -22,20 +22,26 @@ local function boot(magickMs, dataDir)
     reads = 0,
     interval = 500,
     overwroteVisible = false,
+    originalSeenMs = 0, -- how far the transition to an untinted image went
   }
   local current, screen, transition = nil, nil, nil
 
-  -- Like Noctalia: a transition target replaces the queue, and the images on screen
-  -- are cached by path.
+  -- Like Noctalia: during a transition, picking the old image plays it backwards, picking
+  -- the new one plays it forwards, and anything else waits for the end. The images on
+  -- screen are cached by path.
   local function show(path)
     path = normalize(path)
     current = path
     if screen == nil then
       screen = path
     elseif transition then
-      transition.queued = path
+      local isEnd = path == screen or path == transition.to
+      transition.queued = if isEnd then nil else path
+      if isEnd then
+        transition.step = if path == screen then -1 else 1
+      end
     elseif screen ~= path then
-      transition = { to = path, ends = host.now + TRANSITION }
+      transition = { to = path, time = 0, step = 1 }
     end
   end
 
@@ -126,10 +132,18 @@ local function boot(magickMs, dataDir)
   function host.run(ms)
     for _ = 1, ms / 50 do
       host.now += 50
-      if transition and host.now >= transition.ends then
-        screen = transition.to
-        local queued = transition.queued
-        transition = if queued and queued ~= screen then { to = queued, ends = host.now + TRANSITION } else nil
+      if transition then
+        transition.time += 50 * transition.step
+        if transition.to:sub(1, 3) == "/w/" then
+          host.originalSeenMs = math.max(host.originalSeenMs, transition.time)
+        end
+        if transition.time <= 0 or transition.time >= TRANSITION then
+          if transition.step == 1 then
+            screen = transition.to
+          end
+          local queued = transition.queued
+          transition = if queued and queued ~= screen then { to = queued, time = 0, step = 1 } else nil
+        end
       end
       for i = #host.jobs, 1, -1 do
         if host.now >= host.jobs[i].at then
@@ -167,7 +181,6 @@ expect("tints the wallpaper", h.shown(), "tinted(A, #A7C080, 50)")
 h.reads = 0
 h.run(60000)
 expect("reads nothing while idle", h.reads, 0)
-expect("slows down while idle", h.interval, 1000)
 
 h.colors.primary = "#FF0000"
 h.run(8000)
@@ -195,6 +208,27 @@ h.themeSource = "community"
 h.run(8000)
 h.exit("disable")
 expect("disabling restores the original", h.path(), "/w/a.jpg")
+
+-- A picked wallpaper stays on hold until its tint is ready, whether new or reused.
+h = started()
+for _, path in { "/w/b.jpg", "/w/a.jpg", "/w/b.jpg" } do
+  h.pick(path)
+  h.run(100)
+  expect("previous wallpaper stays during the tint", h.shown() ~= h.files[path].data, true)
+  h.run(8000)
+  expect("then the tint appears", h.shown(), `tinted({h.files[path].data}, #A7C080, 50)`)
+end
+expect("original is caught at once", h.originalSeenMs <= 50, true)
+h.pick("/w/a.jpg")
+h.run(100)
+h.exit("disable")
+expect("disabling during the hold shows the pick", h.path(), "/w/a.jpg")
+h = started()
+h.pick("/w/b.jpg")
+h.run(100)
+h.themeSource = "wallpaper"
+h.run(4000)
+expect("generated theme during the hold shows the pick", h.path(), "/w/b.jpg")
 
 -- Changing a setting again while the previous change is still fading in.
 for wait = 50, 3000, 50 do
@@ -271,7 +305,7 @@ for _, wait in { 50, 100, 200, 400, 900 } do
   h = started()
   for _, round in { "new copy", "reused copy" } do
     h.pick("/w/b.jpg")
-    while h.path() == "/w/b.jpg" do
+    while h.shown() ~= "tinted(B, #A7C080, 50)" do
       h.run(50)
     end
     h.run(wait)
