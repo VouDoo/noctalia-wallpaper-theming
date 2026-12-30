@@ -1,5 +1,5 @@
 -- Run from the repository root: luau tests/remap.luau
-local Remap = require("../wallpaper-tint/lib/remap")
+local Remap = require("../wallpaper-theming/lib/remap")
 
 local everforest = { "#232A2E", "#D3C6AA", "#E67E80", "#A7C080", "#DBBC7F", "#7FBBB3", "#D699B6" }
 

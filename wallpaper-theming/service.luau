@@ -3,7 +3,7 @@
 --
 -- Noctalia has no "wallpaper changed" event for plugins, so update() checks regularly.
 -- A newly picked wallpaper is put on hold: the previous one is set again at once, before
--- Noctalia finishes loading the new one, so the original does not appear before its tint.
+-- Noctalia finishes loading the new one, so the original does not appear before its copy.
 --
 -- Each check moves a monitor one step closer to the right wallpaper:
 --   1. no copy with the current colors yet: make one
@@ -26,7 +26,7 @@ end
 
 -- What is known about each monitor, by name:
 --   shown       wallpaper on screen
---   picked      original on hold until its tinted copy is ready, if any
+--   picked      original on hold until its recolored copy is ready, if any
 --   replacedAt  when each earlier wallpaper was replaced, in ms, by path
 --   seen        situation at the last check (see situationOf)
 --   seenAt      when that situation began, in ms
@@ -41,7 +41,7 @@ local function readTheme()
     table.insert(colors, noctalia.getColor(role))
   end
   return {
-    -- A theme generated from the wallpaper already matches it, and tinting would loop.
+    -- A theme generated from the wallpaper already matches it, and recoloring would loop.
     isFromWallpaper = noctalia.getSetting("theme.source") == "wallpaper",
     colors = colors,
     saturation = noctalia.getConfig("saturation"),
@@ -64,7 +64,7 @@ local function situationOf(wallpaper, theme, screen)
   return `{wallpaper} {colors} {theme.saturation} {theme.isFromWallpaper} {screen}`
 end
 
--- Tinting a GIF would freeze it for plugins that animate them.
+-- Recoloring a GIF would freeze it for plugins that animate them.
 local function isGif(path)
   return path:lower():match("%.gif$") ~= nil
 end
@@ -116,7 +116,7 @@ local function makeCopy(name, monitor, copy, original, recipe, theme, situation)
     return
   end
   monitor.busy = true
-  Magick.tint(original, copy, colorTable, monitor.screen, function(ok)
+  Magick.recolor(original, copy, colorTable, monitor.screen, function(ok)
     monitor.busy = false
     local finished = ok and Copies.finish(copy, original, recipe)
     if not finished then

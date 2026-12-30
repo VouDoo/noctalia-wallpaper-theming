@@ -23,11 +23,11 @@ local function boot(magickMs, dataDir)
     hint = nil, -- the last jpeg:size used
     broken = {},
     jobs = {},
-    tints = 0,
+    recolors = 0,
     reads = 0,
     interval = 500,
     overwroteVisible = false,
-    originalSeenMs = 0, -- how far the transition to an untinted image went
+    originalSeenMs = 0, -- how far the transition to an original image went
   }
   local current, screen, transition = nil, nil, nil
 
@@ -95,7 +95,7 @@ local function boot(magickMs, dataDir)
     end
     local colorTable = args[table.find(args, "-hald-clut") - 1]
     assert(data(colorTable), "the color table must exist before ImageMagick runs")
-    host.tints += 1
+    host.recolors += 1
     host.hint = nil
     for _, arg in args do
       host.hint = arg:match("^jpeg:size=(.*)") or host.hint
@@ -107,7 +107,7 @@ local function boot(magickMs, dataDir)
     source = source:gsub("%%%%", "%%")
     local dest = normalize((args[#args]:gsub("%%%%", "%%")))
     local script = host.script -- a restarted script never gets its old results
-    local result = `tinted({data(source)}, {host.colors.primary}, {host.config.saturation})`
+    local result = `recolored({data(source)}, {host.colors.primary}, {host.config.saturation})`
     table.insert(host.jobs, { at = host.now + magickMs, run = function()
       if host.broken[source] then
         if script == host.script then
@@ -201,28 +201,28 @@ local function started(magickMs)
 end
 
 local h = started()
-expect("tints the wallpaper", h.shown(), "tinted(A, #A7C080, 50)")
+expect("recolors the wallpaper", h.shown(), "recolored(A, #A7C080, 50)")
 h.reads = 0
 h.run(60000)
 expect("reads nothing while idle", h.reads, 0)
 
 h.colors.primary = "#FF0000"
 h.run(8000)
-expect("follows the theme", h.shown(), "tinted(A, #FF0000, 50)")
+expect("follows the theme", h.shown(), "recolored(A, #FF0000, 50)")
 h.colors.primary = "#A7C080"
 h.run(8000)
-expect("theme back", h.shown(), "tinted(A, #A7C080, 50)")
-expect("reuses the earlier copy", h.tints, 2)
+expect("theme back", h.shown(), "recolored(A, #A7C080, 50)")
+expect("reuses the earlier copy", h.recolors, 2)
 for saturation = 5, 100, 5 do
   h.configure("saturation", saturation)
   h.run(100)
 end
 h.run(8000)
-expect("settings dragged", h.shown(), "tinted(A, #A7C080, 100)")
+expect("settings dragged", h.shown(), "recolored(A, #A7C080, 100)")
 h.image("/w/a.jpg", "A2", 2)
 h.pick("/w/a.jpg")
 h.run(8000)
-expect("image replaced under the same name", h.shown(), "tinted(A2, #A7C080, 100)")
+expect("image replaced under the same name", h.shown(), "recolored(A2, #A7C080, 100)")
 expect("never overwrites a visible copy", h.overwroteVisible, false)
 
 h.themeSource = "wallpaper"
@@ -233,14 +233,14 @@ h.run(8000)
 h.exit("disable")
 expect("disabling restores the original", h.path(), "/w/a.jpg")
 
--- A picked wallpaper stays on hold until its tint is ready, whether new or reused.
+-- A picked wallpaper stays on hold until its copy is ready, whether new or reused.
 h = started()
 for _, path in { "/w/b.jpg", "/w/a.jpg", "/w/b.jpg" } do
   h.pick(path)
   h.run(100)
-  expect("previous wallpaper stays during the tint", h.shown() ~= h.files[path].data, true)
+  expect("previous wallpaper stays while recoloring", h.shown() ~= h.files[path].data, true)
   h.run(8000)
-  expect("then the tint appears", h.shown(), `tinted({h.files[path].data}, #A7C080, 50)`)
+  expect("then the copy appears", h.shown(), `recolored({h.files[path].data}, #A7C080, 50)`)
 end
 expect("original is caught at once", h.originalSeenMs <= 50, true)
 h.pick("/w/a.jpg")
@@ -258,13 +258,13 @@ expect("generated theme during the hold shows the pick", h.path(), "/w/b.jpg")
 for wait = 50, 3000, 50 do
   h = started()
   h.configure("saturation", 100)
-  while h.shown() ~= "tinted(A, #A7C080, 100)" do
+  while h.shown() ~= "recolored(A, #A7C080, 100)" do
     h.run(50)
   end
   h.run(wait)
   h.configure("saturation", 10)
   h.run(15000)
-  expect(`setting changed again after {wait} ms`, h.shown(), "tinted(A, #A7C080, 10)")
+  expect(`setting changed again after {wait} ms`, h.shown(), "recolored(A, #A7C080, 10)")
   expect(`setting changed again after {wait} ms, overwrote a visible copy`, h.overwroteVisible, false)
 end
 
@@ -274,8 +274,8 @@ for _, dataDir in { "/state//data", "/state/./data", "/state/old/../data" } do
   h.image("/w/a.jpg", "A")
   h.pick("/w/a.jpg")
   h.run(30000)
-  expect(`data folder {dataDir}`, h.shown(), "tinted(A, #A7C080, 50)")
-  expect(`data folder {dataDir}, tints once`, h.tints, 1)
+  expect(`data folder {dataDir}`, h.shown(), "recolored(A, #A7C080, 50)")
+  expect(`data folder {dataDir}, recolors once`, h.recolors, 1)
   h.exit("disable")
   expect(`data folder {dataDir}, disabled`, h.path(), "/w/a.jpg")
 end
@@ -288,7 +288,7 @@ for wait = 500, 3500, 250 do
     h.run(wait)
   end
   h.run(15000)
-  expect(`themes {wait} ms apart`, h.shown(), "tinted(A, #FFFF00, 50)")
+  expect(`themes {wait} ms apart`, h.shown(), "recolored(A, #FFFF00, 50)")
   expect(`themes {wait} ms apart, overwrote a visible copy`, h.overwroteVisible, false)
 end
 
@@ -306,36 +306,36 @@ for _, magickMs in { 100, 400, 900, 1700, 4000 } do
     end
     h.run(15000)
     local name = `same name, magick {magickMs} ms, picks {wait} ms apart`
-    expect(name, h.shown(), "tinted(Y, #A7C080, 50)")
+    expect(name, h.shown(), "recolored(Y, #A7C080, 50)")
     expect(name .. ", overwrote a visible copy", h.overwroteVisible, false)
   end
 end
 
--- Going back to an image whose tint finished while another one was picked.
+-- Going back to an image whose copy finished while another one was picked.
 for wait = 50, 3000, 50 do
-  h = started(2100) -- not a multiple of the tick, so the tint ends between two
+  h = started(2100) -- not a multiple of the tick, so the work ends between two
   h.pick("/w/b.jpg")
   h.run(1500)
   h.pick("/w/a.jpg")
   h.run(wait)
   h.pick("/w/b.jpg")
   h.run(15000)
-  expect(`back after {wait} ms`, h.shown(), "tinted(B, #A7C080, 50)")
+  expect(`back after {wait} ms`, h.shown(), "recolored(B, #A7C080, 50)")
 end
 
--- Picking the same image again just after its tint appeared. The first round makes the
+-- Picking the same image again just after its copy appeared. The first round makes the
 -- copy, the second one reuses it.
 for _, wait in { 50, 100, 200, 400, 900 } do
   h = started()
   for _, round in { "new copy", "reused copy" } do
     h.pick("/w/b.jpg")
-    while h.shown() ~= "tinted(B, #A7C080, 50)" do
+    while h.shown() ~= "recolored(B, #A7C080, 50)" do
       h.run(50)
     end
     h.run(wait)
     h.pick("/w/b.jpg")
     h.run(15000)
-    expect(`{round}, picked again after {wait} ms`, h.shown(), "tinted(B, #A7C080, 50)")
+    expect(`{round}, picked again after {wait} ms`, h.shown(), "recolored(B, #A7C080, 50)")
     h.pick("/w/a.jpg")
     h.run(8000)
   end
@@ -356,16 +356,16 @@ for _, case in {
   h.info, h.fillMode = info, fillMode
   h.configure("saturation", h.config.saturation + 1)
   h.run(8000)
-  expect(`{name}, tinted`, h.shown(), `tinted(A, #A7C080, {h.config.saturation})`)
+  expect(`{name}, recolored`, h.shown(), `recolored(A, #A7C080, {h.config.saturation})`)
   expect(`{name}, size hint`, h.hint, hint)
 end
-local tints = h.tints
+local recolors = h.recolors
 h.fillMode = "crop"
 h.run(8000)
-expect("fill mode changed", h.tints, tints + 1)
+expect("fill mode changed", h.recolors, recolors + 1)
 h.output.width = 1920
 h.run(8000)
-expect("resolution changed", h.tints, tints + 2)
+expect("resolution changed", h.recolors, recolors + 2)
 expect("resolution changed, overwrote a visible copy", h.overwroteVisible, false)
 
 h = started()
@@ -374,7 +374,7 @@ h.broken["/w/bad.jpg"] = true
 h.pick("/w/bad.jpg")
 h.run(30000)
 expect("broken image is kept", h.path(), "/w/bad.jpg")
-expect("broken image is tried once", h.tints, 2)
+expect("broken image is tried once", h.recolors, 2)
 h.image("/w/50%.gif", "G")
 h.image("/w/50%d.jpg", "P")
 h.pick("/w/50%.gif")
@@ -382,5 +382,5 @@ h.run(5000)
 expect("GIF is left alone", h.path(), "/w/50%.gif")
 h.pick("/w/50%d.jpg")
 h.run(8000)
-expect("percent sign in a name", h.shown(), "tinted(P, #A7C080, 50)")
+expect("percent sign in a name", h.shown(), "recolored(P, #A7C080, 50)")
 print("ok")

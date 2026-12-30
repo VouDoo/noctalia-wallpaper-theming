@@ -1,8 +1,8 @@
 --!nonstrict
--- The tinted copies on disk. Nothing here, or anywhere in this plugin, deletes a file.
+-- The recolored copies on disk. Nothing here, or anywhere in this plugin, deletes a file.
 --
--- Each wallpaper has two slots per monitor: tinted/<monitor>/1/<name>.jpg and
--- tinted/<monitor>/2/<name>.jpg. A new tint goes to the slot that is not on screen.
+-- Each wallpaper has two slots per monitor: recolored/<monitor>/1/<name>.jpg and
+-- recolored/<monitor>/2/<name>.jpg. A new copy goes to the slot that is not on screen.
 --
 -- Next to each copy, <name>.jpg.source holds two lines: the path of the original, and the
 -- recipe the copy was made with (version, colors, saturation, file date and screen size).
@@ -10,7 +10,7 @@
 local Copies = {}
 
 -- Noctalia resolves //, /./ and /../ in wallpaper paths. Ours must match, or a copy
--- would be taken for an original and tinted again.
+-- would be taken for an original and recolored again.
 local function normalize(path)
   local parts = {}
   for _, part in path:split("/") do
@@ -23,7 +23,7 @@ local function normalize(path)
   return "/" .. table.concat(parts, "/")
 end
 
-local tintedDir = normalize(`{noctalia.pluginDataDir()}/tinted`)
+local recoloredDir = normalize(`{noctalia.pluginDataDir()}/recolored`)
 
 local function readSource(copy)
   local sourceFile = copy .. ".source"
@@ -37,12 +37,12 @@ end
 
 local function slots(monitorName, original)
   local name = original:match("([^/]+)%.[^./]+$") or "wallpaper" -- without folder and extension
-  return `{tintedDir}/{monitorName}/1/{name}.jpg`, `{tintedDir}/{monitorName}/2/{name}.jpg`
+  return `{recoloredDir}/{monitorName}/1/{name}.jpg`, `{recoloredDir}/{monitorName}/2/{name}.jpg`
 end
 
--- The original of a tinted copy; any other wallpaper is its own original.
+-- The original of a recolored copy; any other wallpaper is its own original.
 function Copies.originalOf(wallpaper)
-  local isCopy = wallpaper:sub(1, #tintedDir + 1) == tintedDir .. "/"
+  local isCopy = wallpaper:sub(1, #recoloredDir + 1) == recoloredDir .. "/"
   if not isCopy then
     return wallpaper
   end
@@ -69,7 +69,7 @@ end
 
 -- The color table of the copy being made. One per monitor, as each makes one at a time.
 function Copies.tablePath(monitorName)
-  return `{tintedDir}/{monitorName}/colors.ppm`
+  return `{recoloredDir}/{monitorName}/colors.ppm`
 end
 
 -- Marks the copy unfinished: without a recipe, Copies.find ignores it. Returns false if

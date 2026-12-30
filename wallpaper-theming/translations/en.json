@@ -1,6 +1,6 @@
 {
   "error": {
-    "no_magick": "Install ImageMagick 7 to tint wallpapers."
+    "no_magick": "Install ImageMagick 7 to recolor wallpapers."
   },
   "settings": {
     "saturation": {
@@ -8,5 +8,5 @@
       "label": "Saturation"
     }
   },
-  "title": "Wallpaper Tint"
+  "title": "Wallpaper Theming"
 }

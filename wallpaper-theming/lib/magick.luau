@@ -31,7 +31,7 @@ end
 
 -- Replaces the colors of the image using the table from remap.luau. Reads its first frame
 -- only, upright, opaque, and in color even if it is grayscale.
-local function runTint(source, dest, colorTable, hint, onDone)
+local function runRecolor(source, dest, colorTable, hint, onDone)
   local args = {
     "magick", "-limit", "thread", "4", -- more is a little faster, but slows the desktop
     escape(source) .. "[0]", "-auto-orient", "-colorspace", "sRGB",
@@ -57,11 +57,11 @@ end
 
 -- screen is the size to cover, like "3440x1440"; anything else keeps the full size.
 -- Calls onDone(true) once dest is complete, or onDone(false) on failure.
-function Magick.tint(source, dest, colorTable, screen, onDone)
+function Magick.recolor(source, dest, colorTable, screen, onDone)
   local args = { "magick", "identify", "-ping", "-format", "%w %h %[orientation]", escape(source) .. "[0]" }
   local started = noctalia.runAsync(args, function(result)
     local hint = result.exitCode == 0 and sizeHint(result.stdout, screen) or nil
-    runTint(source, dest, colorTable, hint, onDone)
+    runRecolor(source, dest, colorTable, hint, onDone)
   end, TIMEOUT_MS)
   if not started then
     onDone(false)

@@ -1,5 +1,5 @@
-id = "voudoo/wallpaper-tint"
-name = "Wallpaper Tint"
+id = "voudoo/wallpaper-theming"
+name = "Wallpaper Theming"
 version = "1.0.0"
 plugin_api = 31
 author = "voudoo"
