@@ -3,18 +3,9 @@
     "no_magick": "Install ImageMagick 7 to tint wallpapers."
   },
   "settings": {
-    "accent": {
-      "description": "Theme color mixed into the midtones",
-      "label": "Accent",
-      "options": {
-        "primary": "Primary",
-        "secondary": "Secondary",
-        "tertiary": "Tertiary"
-      }
-    },
-    "strength": {
-      "description": "How much of the theme to mix in, in percent",
-      "label": "Strength"
+    "saturation": {
+      "description": "How vivid the colors are, in percent",
+      "label": "Saturation"
     }
   },
   "title": "Wallpaper Tint"

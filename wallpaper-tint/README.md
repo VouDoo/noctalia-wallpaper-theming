@@ -1,6 +1,6 @@
 # Wallpaper Tint
 
-Automatically tint every wallpaper with the colors of your current theme. Useful
+Automatically recolor every wallpaper with the colors of your current theme. Useful
 with a fixed palette such as Everforest, Gruvbox or Nord, when the photos you like
 clash with it.
 
@@ -20,7 +20,7 @@ clash with it.
 Enable the plugin in Settings → Plugins, then choose wallpapers as usual. The
 `service` tints whatever is shown: a wallpaper you pick, the next one in a
 rotation, or the current one after a theme change. The previous wallpaper stays
-on screen until the tint is ready, usually about a second the first time.
+on screen until the tint is ready, usually two or three seconds the first time.
 
 To adjust the look, open the plugin's settings and watch the desktop change:
 
@@ -34,17 +34,19 @@ Disabling the plugin brings the original wallpapers back.
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `strength` | `int` | `50` | How much of the theme to mix in, in percent. Vivid themes usually look better below 50. |
-| `accent` | `select` | `primary` | Theme color mixed into the midtones: `primary`, `secondary` or `tertiary`. |
+| `saturation` | `int` | `100` | How vivid the colors are, in percent. 0 is black and white. |
 
 ## Notes
 
 - Your original wallpapers are never modified.
+- Each color moves toward the closest colors of the theme: its accents, error, background
+  and text colors. Light and dark areas stay as they are.
 - The plugin never deletes a file. Tinted copies are JPEG files saved in the
   plugin's data directory, as `tinted/<monitor>/1/<name>.jpg` and
   `tinted/<monitor>/2/<name>.jpg`. Changing the theme or the settings overwrites
   the copy that is not on screen, so there are at most two per wallpaper and
-  monitor. A small `.source` text file next to each records its original.
+  monitor. A small `.source` text file next to each records its original, and
+  `tinted/<monitor>/colors.ppm` holds the last color table.
 - Disabling the plugin leaves the tinted copy in place in two cases: when the
   original's file name contains several spaces in a row, and on a monitor that is
   unplugged at that moment. Pick a wallpaper there to replace it.

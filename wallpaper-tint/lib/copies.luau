@@ -4,8 +4,8 @@
 -- Each wallpaper has two slots per monitor: tinted/<monitor>/1/<name>.jpg and
 -- tinted/<monitor>/2/<name>.jpg. A new tint goes to the slot that is not on screen.
 --
--- Next to each copy, <name>.jpg.source holds two lines: the path of the original, and
--- the recipe (colors, strength, file date and screen size) the copy was made with.
+-- Next to each copy, <name>.jpg.source holds two lines: the path of the original, and the
+-- recipe the copy was made with (version, colors, saturation, file date and screen size).
 
 local Copies = {}
 
@@ -65,6 +65,11 @@ end
 function Copies.freeSlot(monitorName, original, shown)
   local first, second = slots(monitorName, original)
   return if shown == first then second else first
+end
+
+-- The color table of the copy being made. One per monitor, as each makes one at a time.
+function Copies.tablePath(monitorName)
+  return `{tintedDir}/{monitorName}/colors.ppm`
 end
 
 -- Marks the copy unfinished: without a recipe, Copies.find ignores it. Returns false if

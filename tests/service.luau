@@ -1,6 +1,6 @@
 -- Runs service.luau against a simulated Noctalia. Started by tests/run.sh: the luau CLI
 -- cannot read files, so the sources come in as arguments.
-local serviceSource, copiesSource, gradientSource, magickSource = ...
+local serviceSource, copiesSource, magickSource, remapSource = ...
 local TRANSITION = 1500
 
 -- Like Noctalia, which resolves //, /./ and /../ in wallpaper paths.
@@ -13,8 +13,9 @@ local function boot(magickMs, dataDir)
   local host = {
     now = 0,
     files = {}, -- path -> { data, mtime }
-    config = { accent = "primary", strength = 50 },
-    colors = { surface = "#232A2E", on_surface = "#859289", on_surface_variant = "#D3C6AA", primary = "#A7C080" },
+    config = { saturation = 50 },
+    colors = { surface = "#232A2E", on_surface = "#859289", on_surface_variant = "#D3C6AA", primary = "#A7C080",
+      secondary = "#D3C6AA", tertiary = "#9DA9A0", error = "#E67E80" },
     themeSource = "community",
     fillMode = "crop",
     output = { name = "DP-1", width = 1720, height = 720, scale = 2 },
@@ -92,6 +93,8 @@ local function boot(magickMs, dataDir)
       end })
       return true
     end
+    local colorTable = args[table.find(args, "-hald-clut") - 1]
+    assert(data(colorTable), "the color table must exist before ImageMagick runs")
     host.tints += 1
     host.hint = nil
     for _, arg in args do
@@ -104,7 +107,7 @@ local function boot(magickMs, dataDir)
     source = source:gsub("%%%%", "%%")
     local dest = normalize((args[#args]:gsub("%%%%", "%%")))
     local script = host.script -- a restarted script never gets its old results
-    local result = `tinted({data(source)}, {host.colors.primary}, {host.config.strength})`
+    local result = `tinted({data(source)}, {host.colors.primary}, {host.config.saturation})`
     table.insert(host.jobs, { at = host.now + magickMs, run = function()
       if host.broken[source] then
         if script == host.script then
@@ -129,8 +132,8 @@ local function boot(magickMs, dataDir)
   end
   local modules = {
     ["./lib/copies.luau"] = load(copiesSource)(),
-    ["./lib/gradient.luau"] = load(gradientSource)(),
     ["./lib/magick.luau"] = load(magickSource)(),
+    ["./lib/remap.luau"] = load(remapSource)(),
   }
   env.require = function(path) return modules[path] end
   function host.start()
@@ -210,8 +213,8 @@ h.colors.primary = "#A7C080"
 h.run(8000)
 expect("theme back", h.shown(), "tinted(A, #A7C080, 50)")
 expect("reuses the earlier copy", h.tints, 2)
-for strength = 5, 100, 5 do
-  h.configure("strength", strength)
+for saturation = 5, 100, 5 do
+  h.configure("saturation", saturation)
   h.run(100)
 end
 h.run(8000)
@@ -254,12 +257,12 @@ expect("generated theme during the hold shows the pick", h.path(), "/w/b.jpg")
 -- Changing a setting again while the previous change is still fading in.
 for wait = 50, 3000, 50 do
   h = started()
-  h.configure("strength", 100)
+  h.configure("saturation", 100)
   while h.shown() ~= "tinted(A, #A7C080, 100)" do
     h.run(50)
   end
   h.run(wait)
-  h.configure("strength", 10)
+  h.configure("saturation", 10)
   h.run(15000)
   expect(`setting changed again after {wait} ms`, h.shown(), "tinted(A, #A7C080, 10)")
   expect(`setting changed again after {wait} ms, overwrote a visible copy`, h.overwroteVisible, false)
@@ -351,9 +354,9 @@ for _, case in {
 } do
   local name, info, fillMode, hint = case[1], case[2], case[3], case[4]
   h.info, h.fillMode = info, fillMode
-  h.configure("strength", h.config.strength + 1)
+  h.configure("saturation", h.config.saturation + 1)
   h.run(8000)
-  expect(`{name}, tinted`, h.shown(), `tinted(A, #A7C080, {h.config.strength})`)
+  expect(`{name}, tinted`, h.shown(), `tinted(A, #A7C080, {h.config.saturation})`)
   expect(`{name}, size hint`, h.hint, hint)
 end
 local tints = h.tints

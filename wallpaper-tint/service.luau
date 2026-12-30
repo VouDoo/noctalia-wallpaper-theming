@@ -11,12 +11,13 @@
 --   3. the copy is on screen: done, until the wallpaper, theme or settings change
 
 local Copies = require("./lib/copies.luau")
-local Gradient = require("./lib/gradient.luau")
 local Magick = require("./lib/magick.luau")
+local Remap = require("./lib/remap.luau")
 
 local CHECK_MS = 50 -- short, to catch a new wallpaper while Noctalia still loads it
 local STABLE_MS = 250
 local CACHE_MARGIN_MS = 1500
+local COLOR_ROLES = { "primary", "secondary", "tertiary", "error", "surface", "on_surface", "on_surface_variant" }
 
 if not noctalia.commandExists("magick") then
   noctalia.notifyError(noctalia.tr("title"), noctalia.tr("error.no_magick"))
@@ -35,17 +36,16 @@ end
 local monitors = {}
 
 local function readTheme()
+  local colors = {}
+  for _, role in COLOR_ROLES do
+    table.insert(colors, noctalia.getColor(role))
+  end
   return {
     -- A theme generated from the wallpaper already matches it, and tinting would loop.
     isFromWallpaper = noctalia.getSetting("theme.source") == "wallpaper",
-    accent = noctalia.getColor(noctalia.getConfig("accent")),
-    strength = noctalia.getConfig("strength"),
+    colors = colors,
+    saturation = noctalia.getConfig("saturation"),
     fillMode = noctalia.getSetting("wallpaper.fill_mode"),
-    neutrals = {
-      noctalia.getColor("surface"),
-      noctalia.getColor("on_surface"),
-      noctalia.getColor("on_surface_variant"),
-    },
   }
 end
 
@@ -60,8 +60,8 @@ end
 
 -- Everything the result depends on, as one string that is cheap to compare.
 local function situationOf(wallpaper, theme, screen)
-  local neutrals = table.concat(theme.neutrals, " ")
-  return `{wallpaper} {neutrals} {theme.accent} {theme.strength} {theme.isFromWallpaper} {screen}`
+  local colors = table.concat(theme.colors, " ")
+  return `{wallpaper} {colors} {theme.saturation} {theme.isFromWallpaper} {screen}`
 end
 
 -- Tinting a GIF would freeze it for plugins that animate them.
@@ -108,13 +108,15 @@ end
 
 -- The next check finds the finished copy and shows it.
 local function makeCopy(name, monitor, copy, original, recipe, theme, situation)
-  if not Copies.start(copy, original) then
+  local colorTable = Copies.tablePath(name)
+  local isReady = Copies.start(copy, original)
+    and noctalia.writeFile(colorTable, Remap.build(theme.colors, theme.saturation))
+  if not isReady then
     giveUp(name, monitor, original, situation)
     return
   end
   monitor.busy = true
-  local gradient = Gradient.build(theme.neutrals, theme.accent)
-  Magick.tint(original, copy, gradient, theme.strength, monitor.screen, function(ok)
+  Magick.tint(original, copy, colorTable, monitor.screen, function(ok)
     monitor.busy = false
     local finished = ok and Copies.finish(copy, original, recipe)
     if not finished then
@@ -142,7 +144,7 @@ local function takeNextStep(name, monitor, wallpaper, theme, situation)
   end
 
   -- The file date is included in case the image is replaced under the same name.
-  local recipe = `{table.concat(theme.neutrals, " ")} {theme.accent} {theme.strength} {file.mtime} {monitor.screen}`
+  local recipe = `{Remap.VERSION} {table.concat(theme.colors, " ")} {theme.saturation} {file.mtime} {monitor.screen}`
   local copy = Copies.find(name, original, recipe)
   if copy == nil then
     local slot = Copies.freeSlot(name, original, monitor.shown)

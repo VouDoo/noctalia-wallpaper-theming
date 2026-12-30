@@ -29,44 +29,20 @@ local function sizeHint(info, screen)
   return `jpeg:size={screenWidth}x{screenHeight}`
 end
 
--- Replaces each brightness level of the image with the matching gradient color, then
--- blends the result with the image. strength is the share of the result, in percent.
-local function tintArguments(source, dest, gradient, strength, hint)
-  local args = {}
-  local function add(...)
-    for _, arg in { ... } do
-      table.insert(args, arg)
-    end
-  end
-
-  -- Two threads take slightly longer than all of them, for about half the CPU time.
-  add("magick", "-limit", "thread", "2")
+-- Replaces the colors of the image using the table from remap.luau. Reads its first frame
+-- only, upright, opaque, and in color even if it is grayscale.
+local function runTint(source, dest, colorTable, hint, onDone)
+  local args = {
+    "magick", "-limit", "thread", "4", -- more is a little faster, but slows the desktop
+    escape(source) .. "[0]", "-auto-orient", "-colorspace", "sRGB",
+    "-background", "black", "-alpha", "remove", "-type", "TrueColor",
+    escape(colorTable), "-hald-clut",
+    "-quality", "95", escape(dest),
+  }
   if hint then
-    add("-define", hint)
+    table.insert(args, 2, "-define")
+    table.insert(args, 3, hint)
   end
-
-  -- Read the image: first frame only, upright, opaque, in color even if it is grayscale.
-  add(escape(source) .. "[0]", "-auto-orient", "-colorspace", "sRGB")
-  add("-background", "black", "-alpha", "remove", "-type", "TrueColor")
-
-  -- Make a grayscale copy, draw the gradient as a row of pixels, and use that row as a
-  -- color lookup table (-clut) for the copy.
-  add("(", "+clone", "-colorspace", "gray", "-colorspace", "sRGB")
-  add("(", "-size", "1x1")
-  for _, color in gradient do
-    add("xc:" .. color)
-  end
-  add("+append", ")", "-clut", ")")
-
-  -- Blend the recolored copy over the image.
-  add("-define", `compose:args={strength}`, "-compose", "blend", "-composite")
-
-  add("-quality", "95", escape(dest))
-  return args
-end
-
-local function runTint(source, dest, gradient, strength, hint, onDone)
-  local args = tintArguments(source, dest, gradient, strength, hint)
   local started = noctalia.runAsync(args, function(result)
     local ok = result.exitCode == 0 and noctalia.fileExists(dest)
     if not ok then
@@ -81,11 +57,11 @@ end
 
 -- screen is the size to cover, like "3440x1440"; anything else keeps the full size.
 -- Calls onDone(true) once dest is complete, or onDone(false) on failure.
-function Magick.tint(source, dest, gradient, strength, screen, onDone)
+function Magick.tint(source, dest, colorTable, screen, onDone)
   local args = { "magick", "identify", "-ping", "-format", "%w %h %[orientation]", escape(source) .. "[0]" }
   local started = noctalia.runAsync(args, function(result)
     local hint = result.exitCode == 0 and sizeHint(result.stdout, screen) or nil
-    runTint(source, dest, gradient, strength, hint, onDone)
+    runTint(source, dest, colorTable, hint, onDone)
   end, TIMEOUT_MS)
   if not started then
     onDone(false)

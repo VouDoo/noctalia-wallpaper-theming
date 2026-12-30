@@ -5,31 +5,19 @@ plugin_api = 31
 author = "voudoo"
 license = "MIT"
 icon = "color-swatch"
-description = "Automatically tint every wallpaper with the colors of your current theme."
+description = "Automatically recolor every wallpaper with the colors of your current theme."
 tags = ["service", "theming", "wallpaper"]
 dependencies = ["magick"]
 
 [[setting]]
-key = "strength"
+key = "saturation"
 type = "int"
-label_key = "settings.strength.label"
-description_key = "settings.strength.description"
-default = 50
-min = 5
-max = 100
-step = 5
-
-[[setting]]
-key = "accent"
-type = "select"
-label_key = "settings.accent.label"
-description_key = "settings.accent.description"
-default = "primary"
-options = [
-  { value = "primary", label_key = "settings.accent.options.primary" },
-  { value = "secondary", label_key = "settings.accent.options.secondary" },
-  { value = "tertiary", label_key = "settings.accent.options.tertiary" },
-]
+label_key = "settings.saturation.label"
+description_key = "settings.saturation.description"
+default = 100
+min = 0
+max = 200
+step = 10
 
 [[service]]
 id = "service"
