@@ -7,6 +7,9 @@ recolors every wallpaper with the colors of your current theme. Pick wallpapers 
 it follows manual picks, rotation and theme changes. Your original files are never
 modified.
 
+Each color in the photo moves toward the closest colors of your theme, while light and
+dark areas stay as they are.
+
 See the [plugin's page](wallpaper-theming/README.md) for its settings and known limits.
 
 ## Install
