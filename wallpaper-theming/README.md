@@ -47,6 +47,9 @@ Disabling the plugin brings the original wallpapers back.
   the copy that is not on screen, so there are at most two per wallpaper and
   monitor. A small `.source` text file next to each records its original, and
   `recolored/<monitor>/colors.ppm` holds the last color table.
+- If Noctalia closes while a wallpaper is being recolored, or reloads the plugin then and
+  the file name contains several spaces in a row, the previous wallpaper stays. Pick the
+  new one again.
 - Disabling the plugin leaves the recolored copy in place in two cases: when the
   original's file name contains several spaces in a row, and on a monitor that is
   unplugged at that moment. Pick a wallpaper there to replace it.
@@ -75,4 +78,5 @@ Disabling the plugin brings the original wallpapers back.
   rotation with one folder per monitor, always go to the first image. Without a
   monitor name, and with random rotation, they work.
 - The processes started are `magick`, and `noctalia msg wallpaper-set` to bring the
-  originals back when the plugin is disabled. There is no network access.
+  originals back when the plugin is disabled, or to keep a new pick when it is
+  reloaded. There is no network access.

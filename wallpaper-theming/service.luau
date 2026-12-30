@@ -209,15 +209,19 @@ end
 -- would restart the plugin on every settings change, and `monitors` would be lost.
 function onConfigChanged() end
 
--- Brings the originals back when the plugin is turned off.
+-- Brings the originals back when the plugin is turned off. On a reload, only sets the
+-- wallpapers on hold again, for the restarted plugin to find.
 function onExit(_signal, reason)
-  if reason ~= "disable" and reason ~= "uninstall" then
-    return
+  if reason == "shutdown" then
+    return -- Noctalia is closing and would not get the command
   end
   for _, output in noctalia.outputs() do
     local wallpaper = noctalia.wallpaperPath(output.name)
     local monitor = monitors[output.name]
-    local original = monitor and monitor.picked or wallpaper and Copies.originalOf(wallpaper)
+    local original = monitor and monitor.picked
+    if not original and wallpaper and reason ~= "reload" then
+      original = Copies.originalOf(wallpaper)
+    end
     if original and original ~= wallpaper and noctalia.fileExists(original) then
       -- Noctalia ignores setWallpaper during onExit, so its command line is used.
       noctalia.runAsync({ "noctalia", "msg", "wallpaper-set", output.name, original })

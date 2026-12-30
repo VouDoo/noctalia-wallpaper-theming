@@ -156,6 +156,9 @@ local function boot(magickMs, dataDir)
   end
   env.require = function(path) return modules[path] end
   function host.start()
+    if env.onExit then
+      env.onExit(0, "reload")
+    end
     host.script = {}
     env.onConfigChanged = nil
     load(serviceSource)()
@@ -272,6 +275,18 @@ h.run(100)
 h.themeSource = "wallpaper"
 h.run(4000)
 expect("generated theme during the hold shows the pick", h.path(), "/w/b.jpg")
+
+-- Noctalia also reloads the plugin when its files change.
+h = started()
+h.pick("/w/b.jpg")
+h.run(300)
+expect("on hold before the reload", h.shown(), "recolored(A, #A7C080, 50)")
+h.start()
+h.run(8000)
+expect("reloading during the hold keeps the pick", h.shown(), "recolored(B, #A7C080, 50)")
+expect("reloading during the hold, overwrote a visible copy", h.overwroteVisible, false)
+h.start()
+expect("reloading otherwise changes nothing", h.shown(), "recolored(B, #A7C080, 50)")
 
 -- Building a color table takes a good part of the time Noctalia allows per update.
 h = started()
