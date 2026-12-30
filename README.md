@@ -1,6 +1,6 @@
 # Wallpaper Theming for Noctalia
 
-![Wallpaper Theming: a butterfly photo, original on the left and recolored in blue on the right](wallpaper-theming/thumbnail.webp)
+![Wallpaper Theming: a butterfly photo, original on the left and recolored with the Noctalia theme on the right](wallpaper-theming/thumbnail.webp)
 
 A [Noctalia](https://github.com/noctalia-dev/noctalia) plugin that automatically
 recolors every wallpaper with the colors of your current theme. Pick wallpapers as usual:
