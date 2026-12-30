@@ -53,7 +53,7 @@ end
 -- or across all monitors, so they need all of it.
 local function screenOf(output, fillMode)
   if fillMode == "crop" or fillMode == "fit" or fillMode == "stretch" then
-    return `{output.width * output.scale}x{output.height * output.scale}`
+    return `{output.pixelWidth}x{output.pixelHeight}`
   end
   return "full"
 end
@@ -144,7 +144,8 @@ local function takeNextStep(name, monitor, wallpaper, theme, situation)
   end
 
   -- The file date is included in case the image is replaced under the same name.
-  local recipe = `{Remap.VERSION} {table.concat(theme.colors, " ")} {theme.saturation} {file.mtime} {monitor.screen}`
+  -- Rounded: Noctalia's date for an untouched file varies slightly between calls.
+  local recipe = `{Remap.VERSION} {table.concat(theme.colors, " ")} {theme.saturation} {math.round(file.mtime)} {monitor.screen}`
   local copy = Copies.find(name, original, recipe)
   if copy == nil then
     local slot = Copies.freeSlot(name, original, monitor.shown)

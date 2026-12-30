@@ -1,7 +1,7 @@
 id = "voudoo/wallpaper-theming"
 name = "Wallpaper Theming"
 version = "1.0.0"
-plugin_api = 31
+plugin_api = 59
 author = "voudoo"
 license = "MIT"
 icon = "color-swatch"

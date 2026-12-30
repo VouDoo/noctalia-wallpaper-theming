@@ -18,7 +18,7 @@ local function boot(magickMs, dataDir)
       secondary = "#D3C6AA", tertiary = "#9DA9A0", error = "#E67E80" },
     themeSource = "community",
     fillMode = "crop",
-    output = { name = "DP-1", width = 1720, height = 720, scale = 2 },
+    output = { name = "DP-1", width = 2752, height = 1152, scale = 2, pixelWidth = 3440, pixelHeight = 1440 }, -- at 125%
     info = "1920 1080 Undefined", -- what identify prints
     hint = nil, -- the last jpeg:size used
     broken = {},
@@ -58,7 +58,12 @@ local function boot(magickMs, dataDir)
     pluginDataDir = function() return dataDir or "/data" end,
     fileExists = function(path) host.reads += 1 return host.files[normalize(path)] ~= nil end,
     readFile = function(path) host.reads += 1 return data(normalize(path)) end,
-    fileInfo = function(path) host.reads += 1 return host.files[path] end,
+    -- Like Noctalia, whose date for an untouched file varies slightly between calls.
+    fileInfo = function(path)
+      host.reads += 1
+      local file = host.files[path]
+      return file and { mtime = file.mtime + (host.reads % 7 - 3) * 1e-6 }
+    end,
     writeFile = function(path, text)
       host.files[normalize(path)] = { data = text, mtime = host.now }
       return true
@@ -363,7 +368,7 @@ local recolors = h.recolors
 h.fillMode = "crop"
 h.run(8000)
 expect("fill mode changed", h.recolors, recolors + 1)
-h.output.width = 1920
+h.output.pixelWidth = 3840
 h.run(8000)
 expect("resolution changed", h.recolors, recolors + 2)
 expect("resolution changed, overwrote a visible copy", h.overwroteVisible, false)
