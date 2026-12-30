@@ -24,11 +24,14 @@ local function boot(magickMs, dataDir)
     broken = {},
     jobs = {},
     recolors = 0,
+    builds = 0, -- color tables
+    second = nil, -- wallpaper of DP-2, when it is in outputs; shown without transitions
     reads = 0,
     interval = 500,
     overwroteVisible = false,
     originalSeenMs = 0, -- how far the transition to an original image went
   }
+  host.outputs = { host.output }
   local current, screen, transition = nil, nil, nil
 
   -- Like Noctalia: during a transition, picking the old image plays it backwards, picking
@@ -77,9 +80,15 @@ local function boot(magickMs, dataDir)
     end,
     getConfig = function(key) return host.config[key] end,
     getColor = function(role) return host.colors[role] end,
-    outputs = function() return { host.output } end,
-    wallpaperPath = function() return current end,
-    setWallpaper = function(_, path) show(path) end,
+    outputs = function() return host.outputs end,
+    wallpaperPath = function(name) return if name == "DP-2" then host.second else current end,
+    setWallpaper = function(name, path)
+      if name == "DP-2" then
+        host.second = path
+      else
+        show(path)
+      end
+    end,
     setUpdateInterval = function(ms) host.interval = ms end,
     commandExists = function() return true end,
     log = function() end,
@@ -140,6 +149,11 @@ local function boot(magickMs, dataDir)
     ["./lib/magick.luau"] = load(magickSource)(),
     ["./lib/remap.luau"] = load(remapSource)(),
   }
+  local build = modules["./lib/remap.luau"].build
+  modules["./lib/remap.luau"].build = function(...)
+    host.builds += 1
+    return build(...)
+  end
   env.require = function(path) return modules[path] end
   function host.start()
     host.script = {}
@@ -258,6 +272,19 @@ h.run(100)
 h.themeSource = "wallpaper"
 h.run(4000)
 expect("generated theme during the hold shows the pick", h.path(), "/w/b.jpg")
+
+-- Building a color table takes a good part of the time Noctalia allows per update.
+h = started()
+h.second = "/w/b.jpg"
+h.outputs = { h.output, table.clone(h.output) }
+h.outputs[2].name = "DP-2"
+h.run(8000)
+h.builds = 0
+h.colors.primary = "#FF0000"
+h.run(8000)
+expect("two monitors, first", h.shown(), "recolored(A, #FF0000, 50)")
+expect("two monitors, second", h.files[h.second].data, "recolored(B, #FF0000, 50)")
+expect("two monitors, one color table", h.builds, 1)
 
 -- Changing a setting again while the previous change is still fading in.
 for wait = 50, 3000, 50 do

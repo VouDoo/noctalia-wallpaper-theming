@@ -35,6 +35,18 @@ end
 --   busy        true while ImageMagick runs
 local monitors = {}
 
+-- The last color table and what it was built from. Monitors share it: building one for each
+-- in the same update would exceed the 25 ms Noctalia allows.
+local colorTable, colorTableKey
+
+local function colorTableOf(theme)
+  local key = `{table.concat(theme.colors, " ")} {theme.saturation}`
+  if key ~= colorTableKey then
+    colorTable, colorTableKey = Remap.build(theme.colors, theme.saturation), key
+  end
+  return colorTable
+end
+
 local function readTheme()
   local colors = {}
   for _, role in COLOR_ROLES do
@@ -108,15 +120,15 @@ end
 
 -- The next check finds the finished copy and shows it.
 local function makeCopy(name, monitor, copy, original, recipe, theme, situation)
-  local colorTable = Copies.tablePath(name)
+  local tablePath = Copies.tablePath(name)
   local isReady = Copies.start(copy, original)
-    and noctalia.writeFile(colorTable, Remap.build(theme.colors, theme.saturation))
+    and noctalia.writeFile(tablePath, colorTableOf(theme))
   if not isReady then
     giveUp(name, monitor, original, situation)
     return
   end
   monitor.busy = true
-  Magick.recolor(original, copy, colorTable, monitor.screen, function(ok)
+  Magick.recolor(original, copy, tablePath, monitor.screen, function(ok)
     monitor.busy = false
     local finished = ok and Copies.finish(copy, original, recipe)
     if not finished then

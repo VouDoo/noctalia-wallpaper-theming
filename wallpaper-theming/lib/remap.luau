@@ -4,7 +4,7 @@
 -- Colors are compared in OKLab, where distances match what the eye sees: L is lightness,
 -- a and b are color, both 0 for grays. Matrices: https://bottosson.github.io/posts/oklab/
 
-local LEVEL = 3 -- 9 steps per channel; 4 looks the same and takes half of the 25 ms Noctalia allows
+local LEVEL = 3 -- 9 steps per channel; 4 looks the same and has 5.6 times as many entries
 local STEPS = LEVEL ^ 2
 local SOFTNESS = 0.05 -- how far theme colors blend into each other; too low makes bands
 local LIGHTNESS_WEIGHT = 0.2 -- higher turns dark colors gray, lower ignores the theme's shadows
@@ -45,17 +45,24 @@ local function hexToLab(hex)
   return toLab(tonumber(hex:sub(2, 3), 16), tonumber(hex:sub(4, 5), 16), tonumber(hex:sub(6, 7), 16))
 end
 
-local function moveToward(palette, color, saturation)
-  local distances, closest = {}, math.huge
-  for i, target in palette do
-    local L, a, b = LIGHTNESS_WEIGHT * (color.L - target.L), color.a - target.a, color.b - target.b
-    distances[i] = L * L + a * a + b * b
-    closest = math.min(closest, distances[i])
+-- The colors of the table's entries, red changing fastest. Computed when the plugin loads,
+-- as Noctalia allows 100 ms then and 25 ms per call later. It checks the time at every loop
+-- step and function call, which costs more than the math: keep both few in build().
+local grid = {}
+for blue = 0, STEPS - 1 do
+  for green = 0, STEPS - 1 do
+    for red = 0, STEPS - 1 do
+      local step = 255 / (STEPS - 1)
+      table.insert(grid, toLab(red * step, green * step, blue * step))
+    end
   end
+end
 
+local function moveToward(palette, color, saturation)
   local a, b, total = 0, 0, 0
-  for i, target in palette do
-    local weight = math.exp((closest - distances[i]) / (2 * SOFTNESS ^ 2))
+  for _, target in palette do
+    local dL, da, db = LIGHTNESS_WEIGHT * (color.L - target.L), color.a - target.a, color.b - target.b
+    local weight = math.exp(-(dL * dL + da * da + db * db) / (2 * SOFTNESS ^ 2))
     a += weight * target.a
     b += weight * target.b
     total += weight
@@ -81,14 +88,8 @@ function Remap.build(colors: { string }, saturation: number): string
   end
 
   local lines = { `P3 {LEVEL ^ 3} {LEVEL ^ 3} 255` }
-  local step = 255 / (STEPS - 1)
-  for blue = 0, STEPS - 1 do
-    for green = 0, STEPS - 1 do
-      for red = 0, STEPS - 1 do
-        local color = toLab(red * step, green * step, blue * step)
-        table.insert(lines, string.format("%d %d %d", moveToward(palette, color, saturation)))
-      end
-    end
+  for _, color in grid do
+    table.insert(lines, string.format("%d %d %d", moveToward(palette, color, saturation)))
   end
   return table.concat(lines, "\n")
 end
